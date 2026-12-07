@@ -28,16 +28,16 @@ all: dirs $(STATIC_LIB) $(SHARED_LIB) $(CLI_BIN)
 dirs:
 	mkdir -p $(OBJ_DIR) $(BIN_DIR) $(LIB_DIR)
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | dirs
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(STATIC_LIB): $(OBJS)
+$(STATIC_LIB): $(OBJS) | dirs
 	ar rcs $@ $^
 
-$(SHARED_LIB): $(OBJS)
+$(SHARED_LIB): $(OBJS) | dirs
 	$(CC) -shared $(OBJS) $(LDFLAGS) -o $@
 
-$(CLI_BIN): $(CLI_OBJ) $(STATIC_LIB)
+$(CLI_BIN): $(CLI_OBJ) $(STATIC_LIB) | dirs
 	$(CC) $(CFLAGS) $< $(STATIC_LIB) $(LDFLAGS) -o $@
 
 clean:
