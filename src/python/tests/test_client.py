@@ -1,6 +1,5 @@
 """Tests for Dray Python SDK client and models."""
 
-import os
 import unittest
 from pydray.models import Coord, TimeWindow, Customer, Depot, Vehicle, Problem
 from pydray.client import DrayClient
@@ -9,9 +8,7 @@ from pydray.visualizer import export_geojson
 
 class TestDrayClient(unittest.TestCase):
     def setUp(self):
-        lib_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../lib"))
-        lib_path = os.path.join(lib_dir, "libdray.dylib")
-        self.client = DrayClient(lib_path=lib_path)
+        self.client = DrayClient()
 
     def test_solve_simple_instance(self):
         d0 = Depot(id=0, coord=Coord(0.0, 0.0), window=TimeWindow(0.0, 1000.0))

@@ -70,10 +70,12 @@ class DrayClient:
         if lib_path is None:
             # Try finding libdray in standard build locations
             base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../lib"))
-            ext = ".dylib" if sys.platform == "darwin" else ".so"
-            candidate = os.path.join(base_dir, f"libdray{ext}")
-            if os.path.exists(candidate):
-                lib_path = candidate
+            names = ("libdray.dylib",) if sys.platform == "darwin" else ("libdray.so", "libdray.dylib")
+            for name in names:
+                candidate = os.path.join(base_dir, name)
+                if os.path.exists(candidate):
+                    lib_path = candidate
+                    break
 
         if lib_path and os.path.exists(lib_path):
             try:
