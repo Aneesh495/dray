@@ -11,7 +11,7 @@ echo "[1/5] Checking code formatting and forbidden dashes..."
 "$ROOT_DIR/scripts/lint_dashes.sh"
 
 echo "[2/5] Running pure Roc test suites..."
-roc test "$ROOT_DIR/src/roc/Tests.roc"
+"${ROC:-roc}" test "$ROOT_DIR/src/roc/Tests.roc"
 
 echo "[3/5] Compiling native C library and CLI..."
 make -C "$ROOT_DIR/src/c" clean all
