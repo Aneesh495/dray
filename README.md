@@ -141,6 +141,10 @@ Run all pure Roc tests, C assertions, Python tests, and integration scripts:
 make test
 ```
 
+For a non-default Roc installation, run `make test ROC=/path/to/roc`. The
+[alpha4 rolling build](https://github.com/roc-lang/roc/releases/tag/alpha4-rolling)
+from commit `d73ea109` is a known-compatible Linux toolchain.
+
 ### 4. Embedding in C
 ```c
 #include "dray.h"
