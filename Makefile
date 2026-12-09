@@ -12,7 +12,7 @@ build:
 
 test: build
 	@echo "==> Running system-wide verification test suite..."
-	./scripts/verify_all.sh
+	ROC="$(ROC)" ./scripts/verify_all.sh
 
 bench: build
 	@echo "==> Running Dray micro-benchmarks..."
