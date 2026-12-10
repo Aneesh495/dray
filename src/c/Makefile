@@ -28,7 +28,7 @@ all: dirs $(STATIC_LIB) $(SHARED_LIB) $(CLI_BIN)
 dirs:
 	mkdir -p $(OBJ_DIR) $(BIN_DIR) $(LIB_DIR)
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | dirs
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c include/dray.h include/dray_internal.h | dirs
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(STATIC_LIB): $(OBJS) | dirs
