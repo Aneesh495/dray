@@ -24,6 +24,23 @@ class TestDrayClient(unittest.TestCase):
         self.assertEqual(len(sol.routes), 1)
         self.assertEqual(sol.routes[0].customers, [1, 2])
 
+    def test_solution_reports_the_ids_that_could_not_be_assigned(self):
+        window = TimeWindow(0.0, 1000.0)
+        problem = Problem(
+            depots=[Depot(id=0, coord=Coord(0.0, 0.0), window=window)],
+            customers=[
+                Customer(id=1, coord=Coord(100.0, 0.0), demand=20, window=window, service_duration=0.0),
+                Customer(id=2, coord=Coord(200.0, 0.0), demand=2, window=window, service_duration=0.0),
+                Customer(id=3, coord=Coord(300.0, 0.0), demand=30, window=window, service_duration=0.0),
+            ],
+            fleet=[Vehicle(id=7, capacity=10, depot_id=0, earliest_start=0.0, latest_end=1000.0)],
+        )
+        solution = self.client.solve(problem, iterations=0)
+        self.assertFalse(solution.is_feasible)
+        self.assertEqual(solution.routes[0].customers, [2])
+        self.assertEqual(solution.metrics.unassigned_count, 2)
+        self.assertEqual(solution.unassigned, [1, 3])
+
     def test_generator_and_geojson_export(self):
         prob = generate_instance(num_customers=10, num_vehicles=3, vehicle_capacity=50, seed=123)
         self.assertEqual(len(prob.customers), 10)
