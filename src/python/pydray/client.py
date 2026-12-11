@@ -232,9 +232,12 @@ class DrayClient:
                     unassigned_count=int(c_metrics.unassigned_count)
                 )
 
+                assigned = {customer_id for route in routes for customer_id in route.customers}
+                unassigned = [customer.id for customer in problem.customers if customer.id not in assigned]
+
                 return Solution(
                     routes=routes,
-                    unassigned=[],
+                    unassigned=unassigned,
                     total_distance=tot_dist,
                     total_cost=tot_cost,
                     is_feasible=is_feasible,
