@@ -1,6 +1,8 @@
 """Tests for Dray Python SDK client and models."""
 
+import sys
 import unittest
+from pathlib import Path
 from pydray.models import Coord, TimeWindow, Customer, Depot, Vehicle, Problem
 from pydray.client import DrayClient
 from pydray.generator import generate_instance
@@ -9,6 +11,11 @@ from pydray.visualizer import export_geojson
 class TestDrayClient(unittest.TestCase):
     def setUp(self):
         self.client = DrayClient()
+
+    def test_native_library_uses_platform_filename(self):
+        expected = "libdray.dylib" if sys.platform == "darwin" else "libdray.so"
+        self.assertIsNotNone(self.client._lib, "build the native library before running the SDK tests")
+        self.assertEqual(Path(self.client._lib._name).name, expected)
 
     def test_solve_simple_instance(self):
         d0 = Depot(id=0, coord=Coord(0.0, 0.0), window=TimeWindow(0.0, 1000.0))
