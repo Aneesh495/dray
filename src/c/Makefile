@@ -21,7 +21,14 @@ CLI_OBJ = $(OBJ_DIR)/dray_cli.o
 CLI_BIN = $(BIN_DIR)/dray
 
 STATIC_LIB = $(LIB_DIR)/libdray.a
+UNAME_S ?= $(shell uname -s)
+ifeq ($(UNAME_S),Darwin)
 SHARED_LIB = $(LIB_DIR)/libdray.dylib
+SHARED_LINK_MODE = -dynamiclib
+else
+SHARED_LIB = $(LIB_DIR)/libdray.so
+SHARED_LINK_MODE = -shared
+endif
 
 all: dirs $(STATIC_LIB) $(SHARED_LIB) $(CLI_BIN)
 
@@ -35,12 +42,12 @@ $(STATIC_LIB): $(OBJS) | dirs
 	ar rcs $@ $^
 
 $(SHARED_LIB): $(OBJS) | dirs
-	$(CC) -shared $(OBJS) $(LDFLAGS) -o $@
+	$(CC) $(SHARED_LINK_MODE) $(OBJS) $(LDFLAGS) -o $@
 
 $(CLI_BIN): $(CLI_OBJ) $(STATIC_LIB) | dirs
 	$(CC) $(CFLAGS) $< $(STATIC_LIB) $(LDFLAGS) -o $@
 
 clean:
-	rm -rf $(OBJ_DIR) $(CLI_BIN) $(STATIC_LIB) $(SHARED_LIB)
+	rm -rf $(OBJ_DIR) $(CLI_BIN) $(STATIC_LIB) $(LIB_DIR)/libdray.so $(LIB_DIR)/libdray.dylib
 
 .PHONY: all dirs clean
