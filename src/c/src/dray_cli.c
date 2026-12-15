@@ -1,4 +1,5 @@
 #include "dray_internal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,6 +96,20 @@ static int run_verify(void) {
     return 0;
 }
 
+static bool parse_port(const char* value, int* port) {
+    if (value[0] < '0' || value[0] > '9') {
+        return false;
+    }
+    char* end = NULL;
+    errno = 0;
+    const long parsed = strtol(value, &end, 10);
+    if (errno == ERANGE || *end != '\0' || parsed < 1 || parsed > 65535) {
+        return false;
+    }
+    *port = (int)parsed;
+    return true;
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) {
         run_demo();
@@ -112,8 +127,10 @@ int main(int argc, char** argv) {
         return run_verify();
     } else if (strcmp(cmd, "serve") == 0) {
         int port = 8080;
-        if (argc >= 4 && strcmp(argv[2], "--port") == 0) {
-            port = atoi(argv[3]);
+        if (argc != 2 &&
+            (argc != 4 || strcmp(argv[2], "--port") != 0 || !parse_port(argv[3], &port))) {
+            fprintf(stderr, "Usage: %s serve [--port PORT] (PORT must be 1-65535)\n", argv[0]);
+            return 2;
         }
         if (!dray_server_start(port)) {
             fprintf(stderr, "Failed to start server on port %d\n", port);
