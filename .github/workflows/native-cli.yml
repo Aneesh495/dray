@@ -15,6 +15,6 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - run: make -C src/c all
+      - run: make -C src/c all CC=gcc CFLAGS="-O3 -Wall -Wextra -Werror -fPIC -Iinclude -D_FORTIFY_SOURCE=2"
       - run: bash tests/integration/test_cli_workflow.sh
       - run: bash tests/integration/test_cli_serve_args.sh

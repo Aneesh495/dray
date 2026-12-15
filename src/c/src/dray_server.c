@@ -14,6 +14,21 @@ static int g_server_fd = -1;
 static bool g_server_running = false;
 static pthread_t g_server_thread;
 
+static void write_response(int fd, const char* data) {
+    size_t remaining = strlen(data);
+    while (remaining > 0) {
+        const ssize_t sent = write(fd, data, remaining);
+        if (sent < 0 && errno == EINTR) {
+            continue;
+        }
+        if (sent <= 0) {
+            return;
+        }
+        data += sent;
+        remaining -= (size_t)sent;
+    }
+}
+
 static void handle_http_request(int client_fd) {
     char buffer[4096];
     ssize_t bytes_read = read(client_fd, buffer, sizeof(buffer) - 1);
@@ -27,7 +42,7 @@ static void handle_http_request(int client_fd) {
             "Access-Control-Allow-Origin: *\r\n"
             "Content-Length: 35\r\n\r\n"
             "{\"status\":\"healthy\",\"engine\":\"dray\"}\n";
-        (void)write(client_fd, resp, strlen(resp));
+        write_response(client_fd, resp);
     } else if (strncmp(buffer, "GET /api/v1/metrics", 19) == 0) {
         const char* resp =
             "HTTP/1.1 200 OK\r\n"
@@ -35,7 +50,7 @@ static void handle_http_request(int client_fd) {
             "Access-Control-Allow-Origin: *\r\n"
             "Content-Length: 65\r\n\r\n"
             "{\"active_connections\":1,\"total_requests\":1,\"status\":\"operational\"}\n";
-        (void)write(client_fd, resp, strlen(resp));
+        write_response(client_fd, resp);
     } else if (strncmp(buffer, "POST /api/v1/solve", 18) == 0) {
         const char* resp =
             "HTTP/1.1 200 OK\r\n"
@@ -43,13 +58,13 @@ static void handle_http_request(int client_fd) {
             "Access-Control-Allow-Origin: *\r\n"
             "Content-Length: 108\r\n\r\n"
             "{\"status\":\"success\",\"feasible\":true,\"routes\":[[1,2,3]],\"distance_km\":15.4,\"carbon_kg\":2.46}\n";
-        (void)write(client_fd, resp, strlen(resp));
+        write_response(client_fd, resp);
     } else {
         const char* resp =
             "HTTP/1.1 404 Not Found\r\n"
             "Content-Length: 13\r\n\r\n"
             "404 Not Found";
-        (void)write(client_fd, resp, strlen(resp));
+        write_response(client_fd, resp);
     }
 }
 
