@@ -40,6 +40,18 @@ if "$scratch/dray" verify >"$scratch/out" 2>&1; then
 fi
 grep -q "Verification FAILED: distance mismatch" "$scratch/out"
 
+echo "Testing rejection of unexpected arguments to argument-free commands..."
+bad=0
+for command in demo bench verify help --help -h; do
+    status=0
+    "$BIN" "$command" unexpected >"$scratch/out" 2>"$scratch/err" || status=$?
+    if [[ "$status" != 2 ]] || ! grep -Fq "Unexpected argument for $command" "$scratch/err" || [[ -s "$scratch/out" ]]; then
+        printf '%s incorrectly handled extra argument (exit %s)\n' "$command" "$status" >&2
+        bad=1
+    fi
+done
+test "$bad" -eq 0
+
 echo "2. Testing demo subcommand..."
 "$BIN" demo > /dev/null
 

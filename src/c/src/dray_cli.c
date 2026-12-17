@@ -118,13 +118,22 @@ int main(int argc, char** argv) {
     }
 
     const char* cmd = argv[1];
-    if (strcmp(cmd, "demo") == 0) {
+    const bool demo = strcmp(cmd, "demo") == 0;
+    const bool bench = strcmp(cmd, "bench") == 0;
+    const bool verify = strcmp(cmd, "verify") == 0;
+    const bool help = strcmp(cmd, "help") == 0 || strcmp(cmd, "-h") == 0 || strcmp(cmd, "--help") == 0;
+    if (argc > 2 && (demo || bench || verify || help)) {
+        fprintf(stderr, "Unexpected argument for %s. Run %s --help for usage.\n", cmd, argv[0]);
+        return 2;
+    }
+
+    if (demo) {
         run_demo();
         return 0;
-    } else if (strcmp(cmd, "bench") == 0) {
+    } else if (bench) {
         dray_run_benchmarks();
         return 0;
-    } else if (strcmp(cmd, "verify") == 0) {
+    } else if (verify) {
         return run_verify();
     } else if (strcmp(cmd, "serve") == 0) {
         int port = 8080;
@@ -142,7 +151,7 @@ int main(int argc, char** argv) {
         while (1) {
             pause();
         }
-    } else if (strcmp(cmd, "help") == 0 || strcmp(cmd, "-h") == 0 || strcmp(cmd, "--help") == 0) {
+    } else if (help) {
         print_usage(argv[0]);
         return 0;
     } else {
