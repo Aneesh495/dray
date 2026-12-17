@@ -1,5 +1,6 @@
 #include "dray_internal.h"
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,7 +86,7 @@ static int run_verify(void) {
         return 1;
     }
 
-    if (sol->total_distance < 39.9 || sol->total_distance > 40.1) {
+    if (!isfinite(sol->total_distance) || sol->total_distance < 39.9 || sol->total_distance > 40.1) {
         printf("Verification FAILED: distance mismatch (got %.2f, expected 40.0)!\n", sol->total_distance);
         return 1;
     }
