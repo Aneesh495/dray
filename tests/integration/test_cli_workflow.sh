@@ -14,6 +14,32 @@ fi
 echo "1. Testing verify subcommand..."
 "$BIN" verify
 
+echo "Testing rejection of a nonfinite verification distance..."
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+cat > "$scratch/solver.c" <<'C'
+#include "dray_internal.h"
+#include <math.h>
+#include <stdlib.h>
+dray_solution_t* injected_solve_quick(const dray_problem_t* problem) {
+    (void)problem;
+    dray_solution_t* result = calloc(1, sizeof(*result));
+    if (result) {
+        result->is_feasible = true;
+        result->total_distance = NAN;
+    }
+    return result;
+}
+C
+"${CC:-cc}" -I"$ROOT_DIR/src/c/include" -Ddray_solve_quick=injected_solve_quick \
+    "$ROOT_DIR/src/c/src/dray_cli.c" "$scratch/solver.c" "$ROOT_DIR/lib/libdray.a" -lm -o "$scratch/dray"
+if "$scratch/dray" verify >"$scratch/out" 2>&1; then
+    cat "$scratch/out"
+    echo "Verification accepted a nonfinite distance" >&2
+    exit 1
+fi
+grep -q "Verification FAILED: distance mismatch" "$scratch/out"
+
 echo "2. Testing demo subcommand..."
 "$BIN" demo > /dev/null
 
