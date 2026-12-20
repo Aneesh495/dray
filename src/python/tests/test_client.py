@@ -3,7 +3,7 @@
 import sys
 import unittest
 from pathlib import Path
-from pydray.models import Coord, TimeWindow, Customer, Depot, Vehicle, Problem
+from pydray.models import Coord, TimeWindow, Customer, Depot, Vehicle, Problem, Route, Solution
 from pydray.client import DrayClient
 from pydray.generator import generate_instance
 from pydray.visualizer import export_geojson
@@ -57,6 +57,19 @@ class TestDrayClient(unittest.TestCase):
         geo = export_geojson(prob, sol)
         self.assertEqual(geo["type"], "FeatureCollection")
         self.assertTrue(len(geo["features"]) > 10)
+
+class TestRouteGeoJSON(unittest.TestCase):
+    def test_customer_id_does_not_override_the_depot_coordinates(self):
+        window = TimeWindow(0.0, 500.0)
+        problem = Problem(
+            depots=[Depot(7, Coord(1000.0, 2000.0), window)],
+            customers=[Customer(7, Coord(3000.0, 4000.0), 4, window, 0.0)],
+            fleet=[],
+        )
+        route = Route(2, 7, [7], 6000.0, 20.0, 4, 0, 0.0, True)
+        geometry = export_geojson(problem, Solution(routes=[route]))["features"][-1]["geometry"]
+        self.assertEqual(geometry["coordinates"], [[1.0, 2.0], [3.0, 4.0], [1.0, 2.0]])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -38,17 +38,16 @@ def export_geojson(problem: Problem, solution: Solution) -> Dict[str, Any]:
         })
 
     # Map route LineStrings
-    coord_lookup = {d.id: d.coord for d in problem.depots}
-    for c in problem.customers:
-        coord_lookup[c.id] = c.coord
+    depots = {depot.id: depot.coord for depot in problem.depots}
+    customers = {customer.id: customer.coord for customer in problem.customers}
 
     for r in solution.routes:
         if not r.customers:
             continue
-        line_coords = [coord_lookup[r.depot_id]]
+        line_coords = [depots[r.depot_id]]
         for cid in r.customers:
-            line_coords.append(coord_lookup[cid])
-        line_coords.append(coord_lookup[r.depot_id])
+            line_coords.append(customers[cid])
+        line_coords.append(depots[r.depot_id])
 
         features.append({
             "type": "Feature",
