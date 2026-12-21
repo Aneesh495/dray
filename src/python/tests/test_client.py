@@ -31,6 +31,15 @@ class TestDrayClient(unittest.TestCase):
         native.dray_solve.assert_not_called()
         native.dray_problem_free.assert_called_once_with(1)
 
+    def test_solve_rejects_invalid_iteration_counts_before_native_calls(self):
+        problem = generate_instance(num_customers=1, num_vehicles=1, seed=1)
+        native = MagicMock()
+        self.client._lib = native
+        for value in (-1, 2**64, 1.5, True):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "iterations"):
+                self.client.solve(problem, iterations=value)
+        native.dray_problem_create.assert_not_called()
+
     def test_solve_simple_instance(self):
         d0 = Depot(id=0, coord=Coord(0.0, 0.0), window=TimeWindow(0.0, 1000.0))
         c1 = Customer(id=1, coord=Coord(1000.0, 0.0), demand=5, window=TimeWindow(0.0, 500.0), service_duration=10.0)

@@ -2,6 +2,7 @@
 
 import ctypes
 import os
+import operator
 import sys
 from typing import Optional, List
 from .models import Problem, Solution, Route, Metrics, Customer, Depot, Vehicle, Coord, TimeWindow
@@ -150,6 +151,15 @@ class DrayClient:
         """Solve a VRPTW problem instance using the native Dray engine."""
         if self._lib is None:
             raise RuntimeError("libdray native library not loaded. Build the project first via make.")
+
+        try:
+            if isinstance(iterations, bool):
+                raise TypeError
+            iterations = operator.index(iterations)
+        except TypeError as exc:
+            raise ValueError("iterations must be an integer between 0 and 2**64 - 1") from exc
+        if not 0 <= iterations < 2**64:
+            raise ValueError("iterations must be an integer between 0 and 2**64 - 1")
 
         p_handle = self._lib.dray_problem_create()
         if not p_handle:
