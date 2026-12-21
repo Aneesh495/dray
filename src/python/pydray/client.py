@@ -152,6 +152,8 @@ class DrayClient:
             raise RuntimeError("libdray native library not loaded. Build the project first via make.")
 
         p_handle = self._lib.dray_problem_create()
+        if not p_handle:
+            raise RuntimeError("Dray could not create the native problem")
         try:
             for d in problem.depots:
                 cd = CDrayDepot(
@@ -159,7 +161,8 @@ class DrayClient:
                     coord=CDrayCoord(x=d.coord.x, y=d.coord.y),
                     window=CDrayTimeWindow(ready=d.window.ready, due=d.window.due)
                 )
-                self._lib.dray_problem_add_depot(p_handle, ctypes.byref(cd))
+                if not self._lib.dray_problem_add_depot(p_handle, ctypes.byref(cd)):
+                    raise RuntimeError(f"Dray could not add depot {d.id}")
 
             for c in problem.customers:
                 cc = CDrayCustomer(
@@ -169,7 +172,8 @@ class DrayClient:
                     window=CDrayTimeWindow(ready=c.window.ready, due=c.window.due),
                     service_duration=c.service_duration
                 )
-                self._lib.dray_problem_add_customer(p_handle, ctypes.byref(cc))
+                if not self._lib.dray_problem_add_customer(p_handle, ctypes.byref(cc)):
+                    raise RuntimeError(f"Dray could not add customer {c.id}")
 
             for v in problem.fleet:
                 cv = CDrayVehicle(
@@ -181,14 +185,18 @@ class DrayClient:
                     fixed_cost=v.fixed_cost,
                     distance_cost_per_unit=v.distance_cost_per_unit
                 )
-                self._lib.dray_problem_add_vehicle(p_handle, ctypes.byref(cv))
+                if not self._lib.dray_problem_add_vehicle(p_handle, ctypes.byref(cv)):
+                    raise RuntimeError(f"Dray could not add vehicle {v.id}")
 
-            self._lib.dray_problem_compute_euclidean_matrix(p_handle)
+            if not self._lib.dray_problem_compute_euclidean_matrix(p_handle):
+                raise RuntimeError("Dray could not compute the native distance matrix")
 
             cfg = self._lib.dray_default_config()
             cfg.max_iterations = iterations
 
             s_handle = self._lib.dray_solve(p_handle, ctypes.byref(cfg))
+            if not s_handle:
+                raise RuntimeError("Dray could not create a native solution")
             try:
                 is_feasible = bool(self._lib.dray_solution_is_feasible(s_handle))
                 tot_dist = float(self._lib.dray_solution_get_distance(s_handle))

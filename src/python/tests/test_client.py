@@ -2,9 +2,10 @@
 
 import sys
 import unittest
+from unittest.mock import MagicMock
 from pathlib import Path
 from pydray.models import Coord, TimeWindow, Customer, Depot, Vehicle, Problem, Route, Solution
-from pydray.client import DrayClient
+from pydray.client import CDrayConfig, DrayClient
 from pydray.generator import generate_instance
 from pydray.visualizer import export_geojson
 
@@ -16,6 +17,19 @@ class TestDrayClient(unittest.TestCase):
         expected = "libdray.dylib" if sys.platform == "darwin" else "libdray.so"
         self.assertIsNotNone(self.client._lib, "build the native library before running the SDK tests")
         self.assertEqual(Path(self.client._lib._name).name, expected)
+
+    def test_native_add_failure_cannot_become_a_successful_partial_solution(self):
+        problem = generate_instance(num_customers=1, num_vehicles=1, vehicle_capacity=50, seed=1)
+        native = MagicMock()
+        native.dray_problem_create.return_value = 1
+        native.dray_problem_add_customer.return_value = False
+        native.dray_default_config.return_value = CDrayConfig()
+        native.dray_solve.side_effect = AssertionError("continued after native setup failure")
+        self.client._lib = native
+        with self.assertRaisesRegex(RuntimeError, "could not add customer"):
+            self.client.solve(problem)
+        native.dray_solve.assert_not_called()
+        native.dray_problem_free.assert_called_once_with(1)
 
     def test_solve_simple_instance(self):
         d0 = Depot(id=0, coord=Coord(0.0, 0.0), window=TimeWindow(0.0, 1000.0))
