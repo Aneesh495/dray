@@ -12,6 +12,12 @@ def generate_instance(
     seed: int = 42
 ) -> Problem:
     """Generate a synthetic VRPTW problem instance."""
+    for field, value in (("num_customers", num_customers), ("num_vehicles", num_vehicles)):
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{field} must be a nonnegative integer")
+    if type(vehicle_capacity) is not int or vehicle_capacity <= 0:
+        raise ValueError("vehicle_capacity must be a positive integer")
+
     depot = Depot(
         id=0,
         coord=Coord(x=50000.0, y=50000.0),

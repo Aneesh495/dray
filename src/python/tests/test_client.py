@@ -81,6 +81,22 @@ class TestDrayClient(unittest.TestCase):
         self.assertEqual(geo["type"], "FeatureCollection")
         self.assertTrue(len(geo["features"]) > 10)
 
+class TestGeneratorInputs(unittest.TestCase):
+    def test_invalid_counts_and_capacity_do_not_create_misleading_instances(self):
+        for field, values in (("num_customers", (-1, 1.5, True)),
+                              ("num_vehicles", (-1, 1.5, True)),
+                              ("vehicle_capacity", (0, -1, 1.5, True))):
+            for value in values:
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
+                    generate_instance(**{field: value})
+
+    def test_empty_problem_and_deterministic_valid_generation(self):
+        problem = generate_instance(num_customers=0, num_vehicles=0)
+        self.assertEqual(problem.customers, [])
+        self.assertEqual(problem.fleet, [])
+        self.assertEqual(generate_instance(seed=23), generate_instance(seed=23))
+
+
 class TestRouteGeoJSON(unittest.TestCase):
     def test_customer_id_does_not_override_the_depot_coordinates(self):
         window = TimeWindow(0.0, 500.0)
