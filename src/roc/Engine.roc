@@ -3,9 +3,11 @@ module [
     EngineResponse,
     runOptimizationEngine,
     quickSolve,
+    exactSmallSolve,
 ]
 
 import Problem exposing [Problem]
+import ExactSmall exposing [ExactResult]
 import Solution exposing [Solution]
 import Alns exposing [AlnsConfig, defaultConfig, solveAlns]
 import Metrics exposing [FleetMetrics, computeFleetMetrics]
@@ -37,6 +39,11 @@ runOptimizationEngine = \req ->
         iterationsRun: req.config.maxIterations,
         executionTimeMs: 0.0,
     }
+
+## Exhaustive bounded reference for small synthetic fleet fixtures.
+## This is separate from the scalable heuristic path.
+exactSmallSolve : Problem -> Result ExactResult [TooLarge, NoFeasiblePlan, InvalidCost]
+exactSmallSolve = ExactSmall.solve
 
 ## Quick solve with default settings
 quickSolve : Problem -> Solution
