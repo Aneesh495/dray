@@ -261,3 +261,28 @@ expect
     prob = Problem.createProblem [d0] [c1] [v1] mat
     (evaluateRoute prob v1 [1, 9]).isFeasible == Bool.false &&
         (evaluateSolution prob [[], [1]] []).isFeasible == Bool.false
+
+
+# Independent literal partition oracle over all pairs of length-zero,
+# length-one and length-two lists of two customers and an unknown identifier.
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    c2 = { id: 2, coord: { x: 20.0, y: 0.0 }, demand: 7, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 30, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    v2 = { id: 2, capacity: 30, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 11.0, distanceCostPerUnit: 3.0 }
+    mat = {
+        dimension: 3,
+        distances: [0.0, 10.0, 20.0, 10.0, 0.0, 10.0, 20.0, 10.0, 0.0],
+        travelTimes: [0.0, 10.0, 20.0, 10.0, 0.0, 10.0, 20.0, 10.0, 0.0],
+    }
+    prob = Problem.createProblem [d0] [c1, c2] [v1, v2] mat
+    choices = [[], [1], [2], [9], [1, 1], [1, 2], [1, 9], [2, 1], [2, 2], [2, 9], [9, 1], [9, 2], [9, 9]]
+    verified = List.walk choices Bool.true \acc, a ->
+        List.walk choices acc \good, b ->
+            expected = (List.is_empty a && (b == [1, 2] || b == [2, 1])) ||
+                (List.is_empty b && (a == [1, 2] || a == [2, 1])) ||
+                (a == [1] && b == [2]) || (a == [2] && b == [1])
+            good && (evaluateSolution prob [a, b] []).isFeasible == expected
+    pairCost = (evaluateSolution prob [[1], [2]] []).totalCost
+    verified && List.len choices == 13 && pairCost > 177.999 && pairCost < 178.001

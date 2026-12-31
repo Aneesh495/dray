@@ -11,3 +11,5 @@ The current count oracle is deliberately literal: each expected ID is compared t
 The standard alpha4 Roc compiler suite exercises the actual model, including missing, duplicate, unknown and excess route slots and a heterogeneous vehicle cost. The C CLI and Python binding have separately maintained gates; results here do not assert equivalence with the C solver or deployment readiness.
 
 Dynamic insertion recognizes a matching pre-indexed inactive customer without appending a duplicate row; conflicting fields or already pending/completed identities return an infeasible result. Completed customers are excluded from the active assignment set. This preserves the identity invariant; the existing dispatch path still does not implement a full real-time location/clock/remaining-load model.
+
+An independent literal partition enumeration compares 169 pairs of candidate lists over two valid IDs and an unknown ID, including empty slots, repeated IDs, missing assignments and both heterogeneous-vehicle allocations. The expected feasible set is defined by six explicit ordered partitions, not by the evaluator's counting algorithm.
