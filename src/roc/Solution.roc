@@ -73,24 +73,25 @@ evaluateRoute = \problem, profile, customerIds ->
         totalDist: 0.0,
         totalLateness: 0.0,
         capacityExcess: 0,
+        validStops: Bool.true,
+        seen: [],
     }
 
     finalState = List.walk customerIds initState \acc, nextCustId ->
-        # Travel leg to next customer
-        legDist = getDistance matrix acc.currentNode nextCustId
-        legTime = getTime matrix acc.currentNode nextCustId
-        arrTime = acc.currentTime + legTime
-        newDist = acc.totalDist + legDist
-
         when getCustomer problem nextCustId is
             Ok cust ->
+                # Unknown customers never become a fictitious travel leg.
+                legDist = getDistance matrix acc.currentNode nextCustId
+                legTime = getTime matrix acc.currentNode nextCustId
+                arrTime = acc.currentTime + legTime
+                newDist = acc.totalDist + legDist
                 # Time window handling: wait if arriving early, penalize if arriving late
                 effectiveStart = if arrTime < cust.window.ready then cust.window.ready else arrTime
                 lateness = if arrTime > cust.window.due then arrTime - cust.window.due else 0.0
                 depTime = effectiveStart + cust.serviceDuration
 
                 newLoad = acc.currentLoad + cust.demand
-                excess = if newLoad > profile.capacity then newLoad - profile.capacity else acc.capacityExcess
+                excess = Num.max acc.capacityExcess (Num.max 0 (newLoad - profile.capacity))
 
                 {
                     currentNode: nextCustId,
@@ -99,10 +100,12 @@ evaluateRoute = \problem, profile, customerIds ->
                     totalDist: newDist,
                     totalLateness: acc.totalLateness + lateness,
                     capacityExcess: excess,
+                    validStops: acc.validStops && (List.contains acc.seen nextCustId == Bool.false),
+                    seen: List.append acc.seen nextCustId,
                 }
 
             Err _ ->
-                acc
+                { acc & validStops: Bool.false }
 
     # Return leg from last customer back to depot
     returnDist = getDistance matrix finalState.currentNode depotId
@@ -118,7 +121,7 @@ evaluateRoute = \problem, profile, customerIds ->
             0.0
 
     totalLateness = finalState.totalLateness + depotLateness
-    isFeasible = (finalState.capacityExcess == 0) && (totalLateness <= 0.001)
+    isFeasible = finalState.validStops && (finalState.capacityExcess == 0) && (totalLateness <= 0.001)
 
     {
         vehicleId: profile.id,
@@ -137,40 +140,50 @@ evaluateSolution : Problem, List (List NodeId), List NodeId -> Solution
 evaluateSolution = \problem, routeCustomerLists, unassigned ->
     fleet = problem.fleet
 
-    routes = List.map_with_index routeCustomerLists \custIds, idx ->
-        profile = when List.get fleet idx is
-            Ok vp -> vp
-            Err _ -> {
-                id: Num.to_u64 idx,
-                capacity: 1000,
-                depotId: 0,
-                earliestStart: 0.0,
-                latestEnd: 86400.0,
-                fixedCost: 50.0,
-                distanceCostPerUnit: 1.0,
-            }
-        evaluateRoute problem profile custIds
+    # Routes are positional: an omitted trailing vehicle is idle, but a
+    # route without a real vehicle is invalid, never assigned a fake profile.
+    routes = List.walk_with_index routeCustomerLists [] \acc, custIds, idx ->
+        when List.get fleet idx is
+            Ok vp -> List.append acc (evaluateRoute problem vp custIds)
+            Err _ -> acc
 
     totalDist = List.walk routes 0.0 \acc, r -> acc + r.distance
 
-    totalCost = List.walk routes 0.0 \acc, r ->
-        fixed = if List.is_empty r.customers then 0.0 else 50.0
-        distCost = r.distance * 1.0
-        # Heavy penalty for infeasible schedules and unassigned customers
-        capPenalty = Num.to_f64 r.capacityExcess * 1000.0
-        timePenalty = r.timeLateness * 100.0
-        acc + fixed + distCost + capPenalty + timePenalty
+    totalCost = List.walk_with_index routes 0.0 \acc, r, idx ->
+        when List.get fleet idx is
+            Ok vp ->
+                fixed = if List.is_empty r.customers then 0.0 else vp.fixedCost
+                distCost = r.distance * vp.distanceCostPerUnit
+                capPenalty = Num.to_f64 r.capacityExcess * 1000.0
+                timePenalty = r.timeLateness * 100.0
+                acc + fixed + distCost + capPenalty + timePenalty
+            Err _ -> acc
+
+    # Every problem customer must occur once across assigned and unassigned
+    # identifiers. Unknown identifiers and extra routes are separate errors.
+    allIds = List.concat (List.join routeCustomerLists) unassigned
+    missingOrRepeated = List.walk problem.customers 0 \acc, cust ->
+        occurrences = List.walk allIds 0 \n, id -> if id == cust.id then n + 1 else n
+        difference = if occurrences > 1 then occurrences - 1 else 1 - occurrences
+        acc + difference
+    unknownIds = List.walk allIds 0 \acc, id ->
+        when getCustomer problem id is
+            Ok _ -> acc
+            Err _ -> acc + 1
+    extraRoutes = if List.len routeCustomerLists > List.len fleet then List.len routeCustomerLists - List.len fleet else 0
+    cardinalityMismatch = if List.len allIds == List.len problem.customers then 0 else 1
+    structuralErrors = missingOrRepeated + unknownIds + extraRoutes + cardinalityMismatch
 
     unassignedPenalty = Num.to_f64 (List.len unassigned) * 10000.0
-
+    structuralPenalty = Num.to_f64 structuralErrors * 10000.0
     allRoutesFeasible = List.walk routes Bool.true \acc, r -> acc && r.isFeasible
-    isFeasible = allRoutesFeasible && List.is_empty unassigned
+    isFeasible = allRoutesFeasible && List.is_empty unassigned && structuralErrors == 0
 
     {
         routes,
         unassigned,
         totalDistance: totalDist,
-        totalCost: totalCost + unassignedPenalty,
+        totalCost: totalCost + unassignedPenalty + structuralPenalty,
         isFeasible,
     }
 
@@ -202,7 +215,7 @@ expect
     r = evaluateRoute prob v1 [1]
 
     # Total distance: 0 -> 1 (10) + 1 -> 0 (10) = 20
-    distOk = Num.is_approx_eq r.distance 20.0 { atol: 0.001 }
+    distOk = r.distance > 19.999 && r.distance < 20.001
     loadOk = r.load == 5
     feasOk = r.isFeasible == Bool.true
 
@@ -212,4 +225,64 @@ expect
     # Empty route has zero distance
     v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 50.0, distanceCostPerUnit: 1.0 }
     r0 = emptyRoute v1
-    Num.is_approx_eq r0.distance 0.0 { atol: 0.001 } && r0.isFeasible == Bool.true
+    r0.distance >= 0.0 && r0.distance < 0.001 && r0.isFeasible == Bool.true
+
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    valid = evaluateSolution prob [[1]] []
+    valid.isFeasible && valid.totalCost > 46.999 && valid.totalCost < 47.001
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    (evaluateSolution prob [[]] []).isFeasible == Bool.false
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    (evaluateSolution prob [[1, 1]] []).isFeasible == Bool.false
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    (evaluateRoute prob v1 [1, 9]).isFeasible == Bool.false &&
+        (evaluateSolution prob [[], [1]] []).isFeasible == Bool.false
+
+
+# Independent literal partition oracle over all pairs of length-zero,
+# length-one and length-two lists of two customers and an unknown identifier.
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    c2 = { id: 2, coord: { x: 20.0, y: 0.0 }, demand: 7, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 30, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    v2 = { id: 2, capacity: 30, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 11.0, distanceCostPerUnit: 3.0 }
+    mat = {
+        dimension: 3,
+        distances: [0.0, 10.0, 20.0, 10.0, 0.0, 10.0, 20.0, 10.0, 0.0],
+        travelTimes: [0.0, 10.0, 20.0, 10.0, 0.0, 10.0, 20.0, 10.0, 0.0],
+    }
+    prob = Problem.createProblem [d0] [c1, c2] [v1, v2] mat
+    choices = [[], [1], [2], [9], [1, 1], [1, 2], [1, 9], [2, 1], [2, 2], [2, 9], [9, 1], [9, 2], [9, 9]]
+    verified = List.walk choices Bool.true \acc, a ->
+        List.walk choices acc \good, b ->
+            expected = (List.is_empty a && (b == [1, 2] || b == [2, 1])) ||
+                (List.is_empty b && (a == [1, 2] || a == [2, 1])) ||
+                (a == [1] && b == [2]) || (a == [2] && b == [1])
+            good && (evaluateSolution prob [a, b] []).isFeasible == expected
+    pairCost = (evaluateSolution prob [[1], [2]] []).totalCost
+    verified && List.len choices == 13 && pairCost > 177.999 && pairCost < 178.001

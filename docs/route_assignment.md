@@ -1,0 +1,15 @@
+# Native route assignment invariants
+
+The Roc model in `src/roc/Solution.roc` evaluates an ordered list of customer IDs against one vehicle profile, then aggregates actual positional fleet routes. For a planning problem with customer identities C, let A be the concatenated assigned IDs and U the declared unassigned IDs. A valid assignment partition requires each identity in C to occur exactly once in A concatenated with U, no unknown identities, matching cardinality, and no route slot beyond the supplied fleet. A complete feasible assignment additionally requires U to be empty and each evaluated route to be feasible.
+
+Each route uses the corresponding real vehicle's depot and capacity; a missing slot is an invalid input, not an invented vehicle. A repeated or unknown stop cannot produce a feasible route. The evaluator retains maximum observed positive capacity excess across the sequence. This is a check of the existing cumulative-demand model, not a pickup-and-delivery precedence or multi-commodity load proof.
+
+For valid routes, the objective includes each nonempty vehicle's fixed cost, its own distance cost per unit times total route distance, and the existing capacity and time-lateness penalties. Idle vehicles cost zero. Unassigned records retain their existing penalty. Invalid assignments also receive a structural error penalty, so silently omitted customers do not look like cheap valid routes. Extra route slots are not evaluated against guessed defaults.
+
+The current count oracle is deliberately literal: each expected ID is compared to all submitted IDs, and unknown IDs are checked against the problem list. That is O(C(A+U)) identity-comparison work, with O(A+U) flattened storage, separate from geometric and schedule evaluation. The repeated-stop check scans earlier visits. A future native indexed implementation should prove exact parity on missing, duplicate and unknown identities before changing the objective; do not confuse this correctness gate with a scalable routing algorithm.
+
+The standard alpha4 Roc compiler suite exercises the actual model, including missing, duplicate, unknown and excess route slots and a heterogeneous vehicle cost. The C CLI and Python binding have separately maintained gates; results here do not assert equivalence with the C solver or deployment readiness.
+
+Dynamic insertion recognizes a matching pre-indexed inactive customer without appending a duplicate row; conflicting fields or already pending/completed identities return an infeasible result. Completed customers are excluded from the active assignment set. This preserves the identity invariant; the existing dispatch path still does not implement a full real-time location/clock/remaining-load model.
+
+An independent literal partition enumeration compares 169 pairs of candidate lists over two valid IDs and an unknown ID, including empty slots, repeated IDs, missing assignments and both heterogeneous-vehicle allocations. The expected feasible set is defined by six explicit ordered partitions, not by the evaluator's counting algorithm.
