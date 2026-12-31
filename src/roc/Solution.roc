@@ -213,3 +213,38 @@ expect
     v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 50.0, distanceCostPerUnit: 1.0 }
     r0 = emptyRoute v1
     Num.is_approx_eq r0.distance 0.0 { atol: 0.001 } && r0.isFeasible == Bool.true
+
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    valid = evaluateSolution prob [[1]] []
+    valid.isFeasible && Num.is_approx_eq valid.totalCost 47.0 { atol: 0.001 }
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    (evaluateSolution prob [[]] []).isFeasible == Bool.false
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    (evaluateSolution prob [[1, 1]] []).isFeasible == Bool.false
+
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }
+    c1 = { id: 1, coord: { x: 10.0, y: 0.0 }, demand: 5, window: { ready: 0.0, due: 500.0 }, serviceDuration: 10.0 }
+    v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
+    prob = Problem.createProblem [d0] [c1] [v1] mat
+    (evaluateRoute prob v1 [1, 9]).isFeasible == Bool.false &&
+        (evaluateSolution prob [[], [1]] []).isFeasible == Bool.false
