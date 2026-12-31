@@ -54,6 +54,21 @@ class TestDrayClient(unittest.TestCase):
         self.assertEqual(len(sol.routes), 1)
         self.assertEqual(sol.routes[0].customers, [1, 2])
 
+    def test_native_euclidean_distance_preserves_small_finite_coordinates(self):
+        for scale in (1.0, 1e-200):
+            with self.subTest(scale=scale):
+                window = TimeWindow(0.0, 1000.0)
+                problem = Problem(
+                    depots=[Depot(0, Coord(0.0, 0.0), window)],
+                    customers=[Customer(1, Coord(3*scale, 4*scale), 1, window, 0.0)],
+                    fleet=[Vehicle(id=1, capacity=10, depot_id=0, earliest_start=0.0, latest_end=1000.0)],
+                )
+                solution = self.client.solve(problem, iterations=0)
+                self.assertTrue(solution.is_feasible)
+                self.assertEqual(solution.routes[0].customers, [1])
+                self.assertAlmostEqual(solution.total_distance / scale, 10.0, places=12)
+                self.assertAlmostEqual(solution.routes[0].distance / scale, 10.0, places=12)
+
     def test_solution_reports_the_ids_that_could_not_be_assigned(self):
         window = TimeWindow(0.0, 1000.0)
         problem = Problem(
