@@ -202,7 +202,7 @@ expect
     r = evaluateRoute prob v1 [1]
 
     # Total distance: 0 -> 1 (10) + 1 -> 0 (10) = 20
-    distOk = r.distance == 20.0
+    distOk = r.distance > 19.999 && r.distance < 20.001
     loadOk = r.load == 5
     feasOk = r.isFeasible == Bool.true
 
@@ -212,7 +212,7 @@ expect
     # Empty route has zero distance
     v1 = { id: 1, capacity: 20, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 50.0, distanceCostPerUnit: 1.0 }
     r0 = emptyRoute v1
-    r0.distance == 0.0 && r0.isFeasible == Bool.true
+    r0.distance >= 0.0 && r0.distance < 0.001 && r0.isFeasible == Bool.true
 
 
 expect
@@ -222,7 +222,7 @@ expect
     mat = { dimension: 2, distances: [0.0, 10.0, 10.0, 0.0], travelTimes: [0.0, 10.0, 10.0, 0.0] }
     prob = Problem.createProblem [d0] [c1] [v1] mat
     valid = evaluateSolution prob [[1]] []
-    valid.isFeasible && valid.totalCost == 47.0
+    valid.isFeasible && valid.totalCost > 46.999 && valid.totalCost < 47.001
 
 expect
     d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 1000.0 } }

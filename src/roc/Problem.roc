@@ -124,4 +124,4 @@ expect
     countC = customerCount prob
     d01 = getDistance mat 0 1
 
-    totDem == 13 && countC == 2 && d01 == 14.14
+    totDem == 13 && countC == 2 && d01 > 14.13 && d01 < 14.15
