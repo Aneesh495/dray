@@ -125,3 +125,8 @@ expect
     d01 = getDistance mat 0 1
 
     totDem == 13 && countC == 2 && Num.is_approx_eq d01 14.14 { atol: 0.01 }
+
+# An out-of-range column must not alias the first entry of the next row.
+expect
+    mat = { dimension: 2, distances: [0.0, 1.0, 2.0, 3.0], travelTimes: [0.0, 4.0, 5.0, 6.0] }
+    getDistance mat 0 2 > 1.0e14 && getTime mat 0 2 > 1.0e14

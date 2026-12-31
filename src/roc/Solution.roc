@@ -286,3 +286,52 @@ expect
             good && (evaluateSolution prob [a, b] []).isFeasible == expected
     pairCost = (evaluateSolution prob [[1], [2]] []).totalCost
     verified && List.len choices == 13 && pairCost > 177.999 && pairCost < 178.001
+
+# The depot opens at 20; the first customer waits until 40.
+scheduleFixture : {} -> { problem : Problem, profile : VehicleProfile }
+scheduleFixture = \{} ->
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 20.0, due: 65.0 } }
+    c1 = { id: 1, coord: { x: 1.0, y: 0.0 }, demand: 4, window: { ready: 40.0, due: 40.0 }, serviceDuration: 5.0 }
+    c2 = { id: 2, coord: { x: 2.0, y: 0.0 }, demand: 3, window: { ready: 0.0, due: 50.0 }, serviceDuration: 5.0 }
+    vp = { id: 1, capacity: 7, depotId: 0, earliestStart: 0.0, latestEnd: 100.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 3, distances: [9.0, 2.0, 3.0, 2.0, 0.0, 4.0, 3.0, 4.0, 0.0], travelTimes: [9.0, 10.0, 10.0, 10.0, 0.0, 5.0, 10.0, 5.0, 0.0] }
+    { problem: Problem.createProblem [d0] [c1, c2] [vp] mat, profile: vp }
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem profile [1, 2]
+    route.isFeasible && route.duration > 44.999 && route.duration < 45.001 && route.distance > 8.999 && route.distance < 9.001
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem { profile & earliestStart: 31.0 } [1, 2]
+    route.isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem { profile & latestEnd: 64.0 } [1, 2]
+    route.isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem profile []
+    route.isFeasible && route.distance < 0.001 && route.duration < 0.001
+
+expect
+    { problem, profile } = scheduleFixture {}
+    (evaluateRoute { problem & depots: [] } profile [1, 2]).isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    matrix = { problem.matrix & travelTimes: [9.0, -10.0, 10.0, 10.0, 0.0, 5.0, 10.0, 5.0, 0.0] }
+    (evaluateRoute { problem & matrix } profile [1, 2]).isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    matrix = { problem.matrix & distances: [9.0, 2.0, 3.0, 2.0, 0.0, 4.0, -3.0, 4.0, 0.0] }
+    (evaluateRoute { problem & matrix } profile [1, 2]).isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    depot = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 20.0, due: 64.0 } }
+    (evaluateRoute { problem & depots: [depot] } profile [1, 2]).isFeasible == Bool.false
