@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Compiler: Roc](https://img.shields.io/badge/Roc-nightly-purple.svg)](https://www.roc-lang.org/)
 [![Native C: C11](https://img.shields.io/badge/C-C11%20%7C%20Clang-orange.svg)]()
-![Native assertions: 34+ pure Roc passing](https://img.shields.io/badge/Roc%20assertions-34%2B%20passing-brightgreen.svg)
+[![Roc and C verification](https://github.com/Aneesh495/dray/actions/workflows/native-cli.yml/badge.svg)](https://github.com/Aneesh495/dray/actions/workflows/native-cli.yml)
 ![Integration tests: 12 passing](https://img.shields.io/badge/Integration%20tests-12%20passing-brightgreen.svg)
 [![Platform: macOS | Linux](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()
 
@@ -143,7 +143,7 @@ make test
 
 For a non-default Roc installation, run `make test ROC=/path/to/roc`. The
 [alpha4 rolling build](https://github.com/roc-lang/roc/releases/tag/alpha4-rolling)
-from commit `d73ea109` is a known-compatible Linux toolchain.
+from commit `d73ea109` is the native Linux CI toolchain, with its release archive SHA-256 checked before execution. The CI runs the existing Roc `Tests.roc` suite and the separate native C CLI/Python SDK checks; the C ABI is not claimed to call the Roc evaluator.
 
 ### 4. Embedding in C
 ```c
@@ -202,6 +202,7 @@ print_ascii_summary(solution)
 - [Benchmark Results](docs/BENCHMARKS.md): Throughput, latency, and convergence tables on standard benchmarks.
 - [Developer Guide](docs/DEVELOPER_GUIDE.md): Build targets, C embedding, and Python SDK guide.
 - [API Reference](docs/API_REFERENCE.md): Full C ABI and Python class reference.
+- [Native route assignment invariants](docs/route_assignment.md): fleet coverage, positional vehicle identity and objective accounting.
 
 ---
 
