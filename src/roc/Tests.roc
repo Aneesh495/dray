@@ -316,3 +316,74 @@ createSampleProblem = \{} ->
 
 expect
     runAllTests {} == Bool.true
+
+
+# Individual expectations identify the affected subsystem without masking later controls.
+expect
+    testPriorityQueueOrdering {}
+
+expect
+    testGraphConstruction {}
+
+expect
+    testDijkstraShortestPath {}
+
+expect
+    testBidirectionalDijkstra {}
+
+expect
+    testKdTreeSpatialLookup {}
+
+expect
+    testContractionHierarchies {}
+
+expect
+    testProblemCreation {}
+
+expect
+    testSolutionFeasibilityCheck {}
+
+expect
+    testClarkeWrightSavings {}
+
+expect
+    testNearestAdditionHeuristic {}
+
+expect
+    testWorstCostRemoval {}
+
+expect
+    testShawRemovalOperator {}
+
+expect
+    testRouteRemovalOperator {}
+
+expect
+    testGreedyRepairOperator {}
+
+expect
+    testRegret2RepairOperator {}
+
+expect
+    testRegret3RepairOperator {}
+
+expect
+    testTwoOptIntraOptimization {}
+
+expect
+    testRelocateInterOptimization {}
+
+expect
+    testTwoOptStarTailSwap {}
+
+expect
+    testAlnsOptimizationConvergence {}
+
+expect
+    testDynamicOrderInsertion {}
+
+expect
+    testFleetMetricsCalculation {}
+
+expect
+    testEnginePipelineExecution {}
