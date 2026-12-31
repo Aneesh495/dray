@@ -37,7 +37,7 @@ jobs:
           archive="$RUNNER_TEMP/roc-alpha1.tar.gz"
           curl --fail --silent --show-error --location --retry 2 https://github.com/roc-lang/roc/releases/download/0.0.0-alpha1/roc-linux_x86_64-0-alpha1.tar.gz -o "$archive"
           test "$(wc -c < "$archive")" -eq 39241651
-          sha256sum "$archive"
+          printf '%s  %s\n' 81a7a74aba79b5633da87490aed01d040c69459d2fc2d7e9b638df417d980adf "$archive" | sha256sum --check
           mkdir "$RUNNER_TEMP/roc-alpha1"
           tar -xzf "$archive" -C "$RUNNER_TEMP/roc-alpha1"
           compiler="$(find "$RUNNER_TEMP/roc-alpha1" -type f -name roc -print -quit)"
