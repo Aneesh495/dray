@@ -57,8 +57,8 @@ createProblem = \depots, customers, fleet, matrix -> {
 ## Look up distance between two nodes in flat row-major matrix
 getDistance : DistanceMatrix, NodeId, NodeId -> Distance
 getDistance = \mat, fromId, toId ->
-    fromU = Num.toU64 fromId
-    toU = Num.toU64 toId
+    fromU = Num.to_u64 fromId
+    toU = Num.to_u64 toId
     idx = fromU * mat.dimension + toU
     when List.get mat.distances idx is
         Ok d -> d
@@ -67,8 +67,8 @@ getDistance = \mat, fromId, toId ->
 ## Look up travel time between two nodes in flat row-major matrix
 getTime : DistanceMatrix, NodeId, NodeId -> Time
 getTime = \mat, fromId, toId ->
-    fromU = Num.toU64 fromId
-    toU = Num.toU64 toId
+    fromU = Num.to_u64 fromId
+    toU = Num.to_u64 toId
     idx = fromU * mat.dimension + toU
     when List.get mat.travelTimes idx is
         Ok t -> t
@@ -77,7 +77,7 @@ getTime = \mat, fromId, toId ->
 ## Find customer by id
 getCustomer : Problem, NodeId -> Result Customer [CustomerNotFound]
 getCustomer = \problem, targetId ->
-    matched = List.walkUntil problem.customers (Err CustomerNotFound) \_, c ->
+    matched = List.walk_until problem.customers (Err CustomerNotFound) \_, c ->
         if c.id == targetId then
             Break (Ok c)
         else
@@ -124,4 +124,4 @@ expect
     countC = customerCount prob
     d01 = getDistance mat 0 1
 
-    totDem == 13 && countC == 2 && d01 > 14.13 && d01 < 14.15
+    totDem == 13 && countC == 2 && Num.is_approx_eq d01 14.14 { atol: 0.01 }
