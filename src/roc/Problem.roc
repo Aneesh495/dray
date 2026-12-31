@@ -7,6 +7,9 @@ module [
     getDistance,
     getTime,
     getCustomer,
+    getDepot,
+    validLeg,
+    validNonnegative,
     totalDemand,
     customerCount,
     depotCount,
@@ -54,25 +57,52 @@ createProblem = \depots, customers, fleet, matrix -> {
     matrix,
 }
 
-## Look up distance between two nodes in flat row-major matrix
+## A physical quantity is finite and nonnegative. NaN fails the comparisons.
+validNonnegative : F64 -> Bool
+validNonnegative = \value -> value >= 0.0 && value <= 1.7976931348623157e308
+
+# Bound both coordinates before multiplying. The largest supported square
+# dimension fits its row-major index in U64; larger matrices cannot be backed
+# by an addressable list of F64 elements.
+matrixValue : DistanceMatrix, List F64, NodeId, NodeId -> Result F64 [InvalidLeg]
+matrixValue = \mat, values, fromId, toId ->
+    if mat.dimension > 4294967295 || fromId >= mat.dimension || toId >= mat.dimension then
+        Err InvalidLeg
+    else
+        idx = fromId * mat.dimension + toId
+        when List.get values idx is
+            Ok value ->
+                if validNonnegative value then Ok value else Err InvalidLeg
+            Err _ -> Err InvalidLeg
+
+## Compatibility lookup for heuristic scoring. Feasibility uses validLeg,
+## not the numeric fallback, so a missing leg cannot masquerade as a long one.
 getDistance : DistanceMatrix, NodeId, NodeId -> Distance
 getDistance = \mat, fromId, toId ->
-    fromU = Num.to_u64 fromId
-    toU = Num.to_u64 toId
-    idx = fromU * mat.dimension + toU
-    when List.get mat.distances idx is
+    when matrixValue mat mat.distances fromId toId is
         Ok d -> d
         Err _ -> 1.0e15
 
-## Look up travel time between two nodes in flat row-major matrix
 getTime : DistanceMatrix, NodeId, NodeId -> Time
 getTime = \mat, fromId, toId ->
-    fromU = Num.to_u64 fromId
-    toU = Num.to_u64 toId
-    idx = fromU * mat.dimension + toU
-    when List.get mat.travelTimes idx is
+    when matrixValue mat mat.travelTimes fromId toId is
         Ok t -> t
         Err _ -> 1.0e15
+
+validLeg : DistanceMatrix, NodeId, NodeId -> Bool
+validLeg = \mat, fromId, toId ->
+    when matrixValue mat mat.distances fromId toId is
+        Err _ -> Bool.false
+        Ok _ ->
+            when matrixValue mat mat.travelTimes fromId toId is
+                Err _ -> Bool.false
+                Ok _ -> Bool.true
+
+## Find the actual depot assigned to this vehicle.
+getDepot : Problem, NodeId -> Result Depot [DepotNotFound]
+getDepot = \problem, targetId ->
+    List.walk_until problem.depots (Err DepotNotFound) \_, depot ->
+        if depot.id == targetId then Break (Ok depot) else Continue (Err DepotNotFound)
 
 ## Find customer by id
 getCustomer : Problem, NodeId -> Result Customer [CustomerNotFound]

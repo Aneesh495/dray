@@ -11,7 +11,7 @@ module [
 ]
 
 import Types exposing [Distance, Time, Demand, NodeId, VehicleId, VehicleProfile]
-import Problem exposing [Problem, getDistance, getTime, getCustomer]
+import Problem exposing [Problem, getDistance, getTime, getCustomer, getDepot, validLeg, validNonnegative]
 
 ## A single vehicle delivery itinerary starting and ending at a depot
 Route : {
@@ -65,15 +65,36 @@ evaluateRoute = \problem, profile, customerIds ->
     depotId = profile.depotId
     matrix = problem.matrix
 
+    # Active routes must depart inside both the depot and vehicle windows.
+    # An idle vehicle has no travel or time charge.
+    idle = emptyRoute profile
+    when getDepot problem depotId is
+        Err _ -> { idle & customers: customerIds, isFeasible: Bool.false }
+        Ok depot ->
+            start = Num.max profile.earliestStart depot.window.ready
+            end = Num.min profile.latestEnd depot.window.due
+            valid = validNonnegative profile.earliestStart && validNonnegative profile.latestEnd &&
+                validNonnegative depot.window.ready && validNonnegative depot.window.due &&
+                start <= end && profile.capacity >= 0 && depotId < matrix.dimension
+            if List.is_empty customerIds then
+                { idle & isFeasible: valid }
+            else
+                evaluateActiveRoute problem profile customerIds start end valid
+
+evaluateActiveRoute : Problem, VehicleProfile, List NodeId, Time, Time, Bool -> Route
+evaluateActiveRoute = \problem, profile, customerIds, start, end, valid ->
+    depotId = profile.depotId
+    matrix = problem.matrix
+
     # State carried during sequential stop evaluation
     initState = {
         currentNode: depotId,
-        currentTime: profile.earliestStart,
+        currentTime: start,
         currentLoad: 0,
         totalDist: 0.0,
         totalLateness: 0.0,
         capacityExcess: 0,
-        validStops: Bool.true,
+        validStops: valid,
         seen: [],
     }
 
@@ -87,7 +108,7 @@ evaluateRoute = \problem, profile, customerIds ->
                 newDist = acc.totalDist + legDist
                 # Time window handling: wait if arriving early, penalize if arriving late
                 effectiveStart = if arrTime < cust.window.ready then cust.window.ready else arrTime
-                lateness = if arrTime > cust.window.due then arrTime - cust.window.due else 0.0
+                lateness = if effectiveStart > cust.window.due then effectiveStart - cust.window.due else 0.0
                 depTime = effectiveStart + cust.serviceDuration
 
                 newLoad = acc.currentLoad + cust.demand
@@ -100,7 +121,10 @@ evaluateRoute = \problem, profile, customerIds ->
                     totalDist: newDist,
                     totalLateness: acc.totalLateness + lateness,
                     capacityExcess: excess,
-                    validStops: acc.validStops && (List.contains acc.seen nextCustId == Bool.false),
+                    validStops: acc.validStops && (List.contains acc.seen nextCustId == Bool.false) &&
+                        validLeg matrix acc.currentNode nextCustId && validNonnegative cust.window.ready &&
+                        validNonnegative cust.window.due && cust.window.ready <= cust.window.due &&
+                        validNonnegative cust.serviceDuration && validNonnegative depTime && validNonnegative newDist && newLoad >= 0,
                     seen: List.append acc.seen nextCustId,
                 }
 
@@ -115,20 +139,22 @@ evaluateRoute = \problem, profile, customerIds ->
 
     # Check depot closing time lateness
     depotLateness =
-        if finishTime > profile.latestEnd then
-            finishTime - profile.latestEnd
+        if finishTime > end then
+            finishTime - end
         else
             0.0
 
     totalLateness = finalState.totalLateness + depotLateness
-    isFeasible = finalState.validStops && (finalState.capacityExcess == 0) && (totalLateness <= 0.001)
+    isFeasible = finalState.validStops && validLeg matrix finalState.currentNode depotId &&
+        validNonnegative finishTime && validNonnegative totalRouteDist &&
+        (finalState.capacityExcess == 0) && (totalLateness <= 0.0)
 
     {
         vehicleId: profile.id,
         depotId,
         customers: customerIds,
         distance: totalRouteDist,
-        duration: finishTime - profile.earliestStart,
+        duration: finishTime - start,
         load: finalState.currentLoad,
         capacityExcess: finalState.capacityExcess,
         timeLateness: totalLateness,
