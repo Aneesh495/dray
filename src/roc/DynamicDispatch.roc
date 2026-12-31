@@ -6,7 +6,7 @@ module [
 ]
 
 import Types exposing [NodeId, Time]
-import Problem exposing [Problem, Customer]
+import Problem exposing [Problem, Customer, getCustomer]
 import Solution exposing [evaluateSolution]
 import RepairOperators exposing [greedyRepair]
 
@@ -26,23 +26,46 @@ FleetStatus : {
 ## Insert an incoming dynamic order into the active fleet with minimal disruption
 insertUrgentOrder : Problem, FleetStatus, DynamicOrder -> Result FleetStatus [InsertionInfeasible]
 insertUrgentOrder = \problem, fleetStatus, order ->
-    # Add new customer into problem definition
-    extendedCustomers = List.append problem.customers order.customer
-    extendedProblem = { problem & customers: extendedCustomers }
-
-    # Attempt to insert order.customer.id into pending stops
     newCustId = order.customer.id
-    repairedSolution = greedyRepair extendedProblem fleetStatus.pendingStops [newCustId]
+    completed = List.join fleetStatus.completedStops
+    pending = List.join fleetStatus.pendingStops
 
-    if repairedSolution.isFeasible then
-        newPending = List.map repairedSolution.routes \r -> r.customers
-        Ok {
-            currentSimTime: fleetStatus.currentSimTime,
-            completedStops: fleetStatus.completedStops,
-            pendingStops: newPending,
-        }
-    else
+    # A pre-indexed customer can be activated once; neither a duplicate
+    # active ID nor conflicting data for an existing ID may create a second stop.
+    if List.contains completed newCustId || List.contains pending newCustId then
         Err InsertionInfeasible
+    else
+        customerSet = when getCustomer problem newCustId is
+            Ok existing ->
+                if sameCustomer existing order.customer then Ok problem.customers else Err InsertionInfeasible
+            Err _ -> Ok (List.append problem.customers order.customer)
+
+        when customerSet is
+            Err _ -> Err InsertionInfeasible
+            Ok customers ->
+                activeCustomers = List.drop_if customers \cust -> List.contains completed cust.id
+                activeProblem = { problem & customers: activeCustomers }
+                repairedSolution = greedyRepair activeProblem fleetStatus.pendingStops [newCustId]
+
+                if repairedSolution.isFeasible then
+                    newPending = List.map repairedSolution.routes \r -> r.customers
+                    Ok {
+                        currentSimTime: fleetStatus.currentSimTime,
+                        completedStops: fleetStatus.completedStops,
+                        pendingStops: newPending,
+                    }
+                else
+                    Err InsertionInfeasible
+
+sameNumber : F64, F64 -> Bool
+sameNumber = \a, b -> a <= b && a >= b
+
+sameCustomer : Customer, Customer -> Bool
+sameCustomer = \a, b ->
+    a.id == b.id && a.demand == b.demand &&
+        sameNumber a.coord.x b.coord.x && sameNumber a.coord.y b.coord.y &&
+        sameNumber a.window.ready b.window.ready && sameNumber a.window.due b.window.due &&
+        sameNumber a.serviceDuration b.serviceDuration
 
 ## Re-plan remaining pending stops across the fleet using ALNS or local search
 replanActiveFleet : Problem, FleetStatus -> FleetStatus

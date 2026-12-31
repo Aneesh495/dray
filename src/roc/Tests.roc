@@ -387,3 +387,26 @@ expect
 
 expect
     testEnginePipelineExecution {}
+
+
+# Duplicate and conflicting deliveries must not change a fleet snapshot.
+expect
+    prob = createSampleProblem {}
+    status = {
+        currentSimTime: 10.0,
+        completedStops: [[]],
+        pendingStops: [[1, 2]],
+    }
+    known = { id: 3, coord: { x: 15.0, y: 0.0 }, demand: 2, window: { ready: 0.0, due: 500.0 }, serviceDuration: 5.0 }
+    order = { orderId: 99, customer: known, receivedTime: 15.0, isUrgent: Bool.true }
+    conflict = { order & customer: { known & demand: 3 } }
+    conflictRejected = when DynamicDispatch.insertUrgentOrder prob status conflict is
+        Err _ -> Bool.true
+        Ok _ -> Bool.false
+    repeatedRejected = when DynamicDispatch.insertUrgentOrder prob { status & pendingStops: [[1, 2, 3]] } order is
+        Err _ -> Bool.true
+        Ok _ -> Bool.false
+    completedRejected = when DynamicDispatch.insertUrgentOrder prob { status & completedStops: [[3]] } order is
+        Err _ -> Bool.true
+        Ok _ -> Bool.false
+    conflictRejected && repeatedRejected && completedRejected
