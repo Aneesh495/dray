@@ -135,7 +135,7 @@ bool dray_problem_compute_euclidean_matrix(dray_problem_t* prob) {
         for (size_t j = 0; j < total; j++) {
             double dx = all_coords[i].x - all_coords[j].x;
             double dy = all_coords[i].y - all_coords[j].y;
-            double d = sqrt(dx * dx + dy * dy);
+            double d = hypot(dx, dy);
             dists[i * total + j] = d;
             times[i * total + j] = d / speed;
         }
