@@ -26,3 +26,7 @@ assignments. Memory consists of recursion state and the current best
 solution, not a materialized list of permutations. No real dispatcher
 or network adapter is invoked. The native tests use literal two- and
 three-customer optima and enumerate six and 24 assignments respectively.
+
+Additional controls include a unique feasible partition up to ordering,
+an impossible capacity, and all 2,520 complete assignments at the
+supported five-customer/three-vehicle limit, with literal cost seven.

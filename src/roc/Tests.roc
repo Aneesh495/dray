@@ -449,3 +449,44 @@ expect
     when Engine.exactSmallSolve { p & customers: List.concat p.customers p.customers } is
         Err TooLarge -> Bool.true
         _ -> Bool.false
+
+# The exact oracle must preserve labeled vehicle capacities, not merely
+# find any partition. Only customer 1 fits the first slot while leaving
+# a feasible pair for the second. The two orders tie at cost 140.
+expect
+    p = createSampleProblem {}
+    v1 = { id: 1, capacity: 3, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 50.0, distanceCostPerUnit: 1.0 }
+    v2 = { v1 & id: 2, capacity: 6 }
+    when Engine.exactSmallSolve { p & fleet: [v1, v2] } is
+        Ok result ->
+            routes = List.map result.solution.routes \route -> route.customers
+            result.evaluated == 24 && result.feasible == 2 && routes == [[1], [2, 3]] &&
+                result.solution.totalCost > 139.999 && result.solution.totalCost < 140.001
+        Err _ -> Bool.false
+
+expect
+    p = createSampleProblem {}
+    v1 = { id: 1, capacity: 0, depotId: 0, earliestStart: 0.0, latestEnd: 1000.0, fixedCost: 50.0, distanceCostPerUnit: 1.0 }
+    when Engine.exactSmallSolve { p & fleet: [v1] } is
+        Err NoFeasiblePlan -> Bool.true
+        _ -> Bool.false
+
+# Maximum supported cardinality: 5! times C(7,2) = 2520.
+# Every travel leg costs one; any single active vehicle costs seven.
+expect
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 0.0, due: 100.0 } }
+    custs = List.map [1, 2, 3, 4, 5] \id ->
+        { id, coord: { x: 0.0, y: 0.0 }, demand: 1, window: { ready: 0.0, due: 100.0 }, serviceDuration: 0.0 }
+    v1 = { id: 1, capacity: 5, depotId: 0, earliestStart: 0.0, latestEnd: 100.0, fixedCost: 1.0, distanceCostPerUnit: 1.0 }
+    v2 = { v1 & id: 2 }
+    v3 = { v1 & id: 3 }
+    cells = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    mat = { dimension: 6, distances: cells, travelTimes: cells }
+    p = Problem.createProblem [d0] custs [v1, v2, v3] mat
+    when Engine.exactSmallSolve p is
+        Ok result ->
+            routes = List.map result.solution.routes \route -> route.customers
+            result.evaluated == 2520 && result.feasible == 2520 &&
+                result.solution.totalCost > 6.999 && result.solution.totalCost < 7.001 &&
+                routes == [[], [], [1, 2, 3, 4, 5]]
+        Err _ -> Bool.false
