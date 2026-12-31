@@ -323,12 +323,14 @@ expect
 
 expect
     { problem, profile } = scheduleFixture {}
-    matrix = { problem.matrix & travelTimes: [9.0, -10.0, 10.0, 10.0, 0.0, 5.0, 10.0, 5.0, 0.0] }
+    oldMatrix = problem.matrix
+    matrix = { oldMatrix & travelTimes: [9.0, -10.0, 10.0, 10.0, 0.0, 5.0, 10.0, 5.0, 0.0] }
     (evaluateRoute { problem & matrix } profile [1, 2]).isFeasible == Bool.false
 
 expect
     { problem, profile } = scheduleFixture {}
-    matrix = { problem.matrix & distances: [9.0, 2.0, 3.0, 2.0, 0.0, 4.0, -3.0, 4.0, 0.0] }
+    oldMatrix = problem.matrix
+    matrix = { oldMatrix & distances: [9.0, 2.0, 3.0, 2.0, 0.0, 4.0, -3.0, 4.0, 0.0] }
     (evaluateRoute { problem & matrix } profile [1, 2]).isFeasible == Bool.false
 
 expect
