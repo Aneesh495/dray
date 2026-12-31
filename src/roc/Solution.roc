@@ -11,7 +11,7 @@ module [
 ]
 
 import Types exposing [Distance, Time, Demand, NodeId, VehicleId, VehicleProfile]
-import Problem exposing [Problem, getDistance, getTime, getCustomer]
+import Problem exposing [Problem, getDistance, getTime, getCustomer, getDepot, validLeg, validNonnegative]
 
 ## A single vehicle delivery itinerary starting and ending at a depot
 Route : {
@@ -65,15 +65,36 @@ evaluateRoute = \problem, profile, customerIds ->
     depotId = profile.depotId
     matrix = problem.matrix
 
+    # Active routes must depart inside both the depot and vehicle windows.
+    # An idle vehicle has no travel or time charge.
+    idle = emptyRoute profile
+    when getDepot problem depotId is
+        Err _ -> { idle & customers: customerIds, isFeasible: Bool.false }
+        Ok depot ->
+            start = Num.max profile.earliestStart depot.window.ready
+            end = Num.min profile.latestEnd depot.window.due
+            valid = validNonnegative profile.earliestStart && validNonnegative profile.latestEnd &&
+                validNonnegative depot.window.ready && validNonnegative depot.window.due &&
+                start <= end && profile.capacity >= 0 && depotId < matrix.dimension
+            if List.is_empty customerIds then
+                { idle & isFeasible: valid }
+            else
+                evaluateActiveRoute problem profile customerIds start end valid
+
+evaluateActiveRoute : Problem, VehicleProfile, List NodeId, Time, Time, Bool -> Route
+evaluateActiveRoute = \problem, profile, customerIds, start, end, valid ->
+    depotId = profile.depotId
+    matrix = problem.matrix
+
     # State carried during sequential stop evaluation
     initState = {
         currentNode: depotId,
-        currentTime: profile.earliestStart,
+        currentTime: start,
         currentLoad: 0,
         totalDist: 0.0,
         totalLateness: 0.0,
         capacityExcess: 0,
-        validStops: Bool.true,
+        validStops: valid,
         seen: [],
     }
 
@@ -87,7 +108,7 @@ evaluateRoute = \problem, profile, customerIds ->
                 newDist = acc.totalDist + legDist
                 # Time window handling: wait if arriving early, penalize if arriving late
                 effectiveStart = if arrTime < cust.window.ready then cust.window.ready else arrTime
-                lateness = if arrTime > cust.window.due then arrTime - cust.window.due else 0.0
+                lateness = if effectiveStart > cust.window.due then effectiveStart - cust.window.due else 0.0
                 depTime = effectiveStart + cust.serviceDuration
 
                 newLoad = acc.currentLoad + cust.demand
@@ -100,7 +121,10 @@ evaluateRoute = \problem, profile, customerIds ->
                     totalDist: newDist,
                     totalLateness: acc.totalLateness + lateness,
                     capacityExcess: excess,
-                    validStops: acc.validStops && (List.contains acc.seen nextCustId == Bool.false),
+                    validStops: acc.validStops && (List.contains acc.seen nextCustId == Bool.false) &&
+                        validLeg matrix acc.currentNode nextCustId && validNonnegative cust.window.ready &&
+                        validNonnegative cust.window.due && cust.window.ready <= cust.window.due &&
+                        validNonnegative cust.serviceDuration && validNonnegative depTime && validNonnegative newDist && newLoad >= 0,
                     seen: List.append acc.seen nextCustId,
                 }
 
@@ -115,20 +139,22 @@ evaluateRoute = \problem, profile, customerIds ->
 
     # Check depot closing time lateness
     depotLateness =
-        if finishTime > profile.latestEnd then
-            finishTime - profile.latestEnd
+        if finishTime > end then
+            finishTime - end
         else
             0.0
 
     totalLateness = finalState.totalLateness + depotLateness
-    isFeasible = finalState.validStops && (finalState.capacityExcess == 0) && (totalLateness <= 0.001)
+    isFeasible = finalState.validStops && validLeg matrix finalState.currentNode depotId &&
+        validNonnegative finishTime && validNonnegative totalRouteDist &&
+        (finalState.capacityExcess == 0) && (totalLateness <= 0.0)
 
     {
         vehicleId: profile.id,
         depotId,
         customers: customerIds,
         distance: totalRouteDist,
-        duration: finishTime - profile.earliestStart,
+        duration: finishTime - start,
         load: finalState.currentLoad,
         capacityExcess: finalState.capacityExcess,
         timeLateness: totalLateness,
@@ -286,3 +312,54 @@ expect
             good && (evaluateSolution prob [a, b] []).isFeasible == expected
     pairCost = (evaluateSolution prob [[1], [2]] []).totalCost
     verified && List.len choices == 13 && pairCost > 177.999 && pairCost < 178.001
+
+# The depot opens at 20; the first customer waits until 40.
+scheduleFixture : {} -> { problem : Problem, profile : VehicleProfile }
+scheduleFixture = \{} ->
+    d0 = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 20.0, due: 65.0 } }
+    c1 = { id: 1, coord: { x: 1.0, y: 0.0 }, demand: 4, window: { ready: 40.0, due: 40.0 }, serviceDuration: 5.0 }
+    c2 = { id: 2, coord: { x: 2.0, y: 0.0 }, demand: 3, window: { ready: 0.0, due: 50.0 }, serviceDuration: 5.0 }
+    vp = { id: 1, capacity: 7, depotId: 0, earliestStart: 0.0, latestEnd: 100.0, fixedCost: 7.0, distanceCostPerUnit: 2.0 }
+    mat = { dimension: 3, distances: [9.0, 2.0, 3.0, 2.0, 0.0, 4.0, 3.0, 4.0, 0.0], travelTimes: [9.0, 10.0, 10.0, 10.0, 0.0, 5.0, 10.0, 5.0, 0.0] }
+    { problem: Problem.createProblem [d0] [c1, c2] [vp] mat, profile: vp }
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem profile [1, 2]
+    route.isFeasible && route.duration > 44.999 && route.duration < 45.001 && route.distance > 8.999 && route.distance < 9.001
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem { profile & earliestStart: 31.0 } [1, 2]
+    route.isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem { profile & latestEnd: 64.0 } [1, 2]
+    route.isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    route = evaluateRoute problem profile []
+    route.isFeasible && route.distance < 0.001 && route.duration < 0.001
+
+expect
+    { problem, profile } = scheduleFixture {}
+    (evaluateRoute { problem & depots: [] } profile [1, 2]).isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    oldMatrix = problem.matrix
+    matrix = { oldMatrix & travelTimes: [9.0, -10.0, 10.0, 10.0, 0.0, 5.0, 10.0, 5.0, 0.0] }
+    (evaluateRoute { problem & matrix } profile [1, 2]).isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    oldMatrix = problem.matrix
+    matrix = { oldMatrix & distances: [9.0, 2.0, 3.0, 2.0, 0.0, 4.0, -3.0, 4.0, 0.0] }
+    (evaluateRoute { problem & matrix } profile [1, 2]).isFeasible == Bool.false
+
+expect
+    { problem, profile } = scheduleFixture {}
+    depot = { id: 0, coord: { x: 0.0, y: 0.0 }, window: { ready: 20.0, due: 64.0 } }
+    (evaluateRoute { problem & depots: [depot] } profile [1, 2]).isFeasible == Bool.false
