@@ -9,9 +9,23 @@
 ![Integration tests: 12 passing](https://img.shields.io/badge/Integration%20tests-12%20passing-brightgreen.svg)
 [![Platform: macOS | Linux](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux-lightgrey.svg)]()
 
-Dray is a complete, standalone logistics fleet optimization, road network shortest-path, and vehicle routing engine engineered from first principles in Roc and C. It solves the Multi-Depot Capacitated Vehicle Routing Problem with Time Windows (MD-VRPTW), supporting heterogeneous vehicle capacities, driver shift limits, pickup and delivery constraints, and real-time on-demand order insertion.
+Dray is a logistics optimization prototype with native Roc routing and fleet-schedule algorithms and a separate C CLI/ABI. It models capacitated vehicle routes with time windows, heterogeneous vehicle profiles, driver shifts, and dynamic order insertion. The native evaluator checks cumulative signed load; paired pickup-delivery precedence is not established.
 
 In addition to its native CLI binary (`bin/dray`), Dray exports a clean C ABI dynamic library (`libdray.dylib` / `libdray.so`) and type-safe Python bindings (`pydray`), enabling zero-overhead embedding into high-throughput dispatch backends, autonomous delivery systems, and simulation pipelines.
+
+
+### Native reference and reproducible source
+
+The [route schedule contract](docs/native-route-schedule.md) describes the
+native evaluator. The [bounded exact fleet reference](docs/native-exact-small.md)
+exhaustively checks small synthetic instances (up to five customers and three
+vehicles) independently of the heuristic's search strategy. The published CI
+artifact `dray-roc-source` is created with
+`python3 scripts/verify-roc-package.py build/dray-roc-source.tar.gz` after installing
+the pinned Roc compiler. CI verifies source bytes and hashes, runs the complete
+Roc suite in a detached directory, and checks byte-identical repacking. The C CLI
+and Python binding suite are separate; no ABI equivalence or production routing
+performance is asserted by the Roc tests.
 
 ---
 
